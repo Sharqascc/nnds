@@ -1,4 +1,5 @@
 import pandas as pd
+
 from src.pipeline.traffic_analyzer import _events_to_dataframe
 
 REQUIRED_COLUMNS = {
