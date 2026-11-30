@@ -1089,7 +1089,7 @@ def _render_summary_plots(args: argparse.Namespace) -> None:
     except Exception:
         from src.analysis.visualization.industry_standard_viz import plot_pet_distribution
 
-    csv_path = Path(str(args.out_csv))
+    csv_path = Path(args.out_csv) if args.out_csv else Path("outputs/petevents_bev.csv")
     if not csv_path.exists():
         print(f"\n⚠️  cannot render summary plots: {csv_path} missing", file=sys.stderr)
         return
