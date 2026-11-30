@@ -882,6 +882,13 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     out.add_argument(
+        "--plots",
+        dest="plots",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Generate summary plots (PET distribution, conflict types) after the run.",
+    )
+    out.add_argument(
         "--samples",
         dest="samples",
         type=int,
@@ -1061,7 +1068,57 @@ def main(argv: list[str] | None = None) -> int:
     if getattr(args, "samples", 0) > 0:
         _render_samples(args)
 
+    if getattr(args, "plots", True):
+        _render_summary_plots(args)
+
     return 0
+
+
+def _render_summary_plots(args: argparse.Namespace) -> None:
+    """Render summary plots from the PET events CSV using existing viz utilities."""
+    from pathlib import Path
+
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import pandas as pd
+
+    try:
+        from analysis.visualization.industry_standard_viz import plot_pet_distribution
+    except Exception:
+        from src.analysis.visualization.industry_standard_viz import plot_pet_distribution
+
+    csv_path = Path(str(args.out_csv))
+    if not csv_path.exists():
+        print(f"\n⚠️  cannot render summary plots: {csv_path} missing", file=sys.stderr)
+        return
+
+    df = pd.read_csv(csv_path)
+    if df.empty:
+        print("\n⚠️  no PET events; skipping summary plots")
+        return
+
+    plots_dir = csv_path.parent / f"{csv_path.stem}_plots"
+    plots_dir.mkdir(parents=True, exist_ok=True)
+
+    pet_values = df["pet_s"].to_numpy()
+    fig = plot_pet_distribution(pet_values, save_path=str(plots_dir / "pet_distribution.png"))
+    plt.close(fig)
+
+    counts = df["conflict_type"].value_counts()
+    fig, ax = plt.subplots(figsize=(7, 4))
+    counts.plot(kind="bar", ax=ax, edgecolor="white")
+    ax.set_xlabel("Conflict type")
+    ax.set_ylabel("Number of events")
+    ax.set_title(f"Conflict Type Breakdown (n={len(df)})")
+    for i, v in enumerate(counts):
+        ax.text(i, v + 0.5, str(v), ha="center")
+    fig.tight_layout()
+    fig.savefig(plots_dir / "conflict_types.png", dpi=200)
+    plt.close(fig)
+
+    print(f"\n✅ Summary plots written to {plots_dir}")
 
 
 def _run_self_check(args: argparse.Namespace) -> int:
