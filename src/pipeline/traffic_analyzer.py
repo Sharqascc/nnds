@@ -280,6 +280,16 @@ _EVENT_COLUMNS = [
     "time_of_day_label",
     "gate_a_entry",
     "gate_b_entry",
+    "pet_time_based",
+    "pet_s",
+    "pet_status",
+    "overlap_duration_s",
+    "first_actor",
+    "second_actor",
+    "orig_track_a",
+    "seg_a",
+    "orig_track_b",
+    "seg_b",
 ]
 
 
@@ -308,6 +318,16 @@ def _events_to_dataframe(events):
             "time_of_day_label": _get(event, "time_of_day_label"),
             "gate_a_entry": _get(event, "gate_a_entry"),
             "gate_b_entry": _get(event, "gate_b_entry"),
+            "pet_time_based": _get(event, "pet_time_based"),
+            "pet_s": _get(event, "pet_s"),
+            "pet_status": _get(event, "pet_status"),
+            "overlap_duration_s": _get(event, "overlap_duration_s"),
+            "first_actor": _get(event, "first_actor"),
+            "second_actor": _get(event, "second_actor"),
+            "orig_track_a": _get(event, "orig_track_a"),
+            "seg_a": _get(event, "seg_a"),
+            "orig_track_b": _get(event, "orig_track_b"),
+            "seg_b": _get(event, "seg_b"),
         }
         rows.append(row)
     if not rows:
