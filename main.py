@@ -469,7 +469,27 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     # A frame-limited invocation is a smoke test: run only the analyzer.
     if any(arg == "--max-frames" or arg.startswith("--max-frames=") for arg in forwarded_args):
+        if "--video" not in forwarded_args:
+            default_video = REPO_ROOT / "data" / "sample_data" / "GITI_traffic_video.mp4"
+            ensure_lfs_video(default_video)
+            forwarded_args = [
+                *forwarded_args,
+                "--video", str(default_video),
+                "--detector", "uvh-coco-fused",
+                "--video-source", "GITI",
+            ]
         run_main_task(forwarded_args)
+        # Self-validate the smoke run: 3-way stats on the analyzer outputs.
+        subprocess.run(
+            [
+                sys.executable,
+                str(REPO_ROOT / "scripts" / "summarize_run.py"),
+                str(REPO_ROOT / "outputs"),
+                "--video",
+                str(default_video),
+            ],
+            check=True,
+        )
         return 0
 
     run_main_task(forwarded_args)
@@ -478,6 +498,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         run_remaining_tasks()
     write_run_manifest()
+
+    # Self-validate the run: compute key stats 3 independent ways, fail loudly on disagreement.
+    subprocess.run(
+        [
+            sys.executable,
+            str(REPO_ROOT / "scripts" / "summarize_run.py"),
+            str(args.output_dir),
+            "--video",
+            str(sample_video),
+        ],
+        check=True,
+    )
 
     print("[done] Main entry-point workflow completed successfully.")
     return 0
