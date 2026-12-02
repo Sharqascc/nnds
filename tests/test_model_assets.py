@@ -56,7 +56,8 @@ def test_setup_that_creates_nothing_raises(tmp_path):
 
 def test_failed_setup_raises(tmp_path):
     w = _setup(tmp_path) / "yolo11n.pt"
-    bad = lambda c, **k: subprocess.CompletedProcess(c, 3)
+    def bad(c, **k):
+        return subprocess.CompletedProcess(c, 3)
     with pytest.raises(RuntimeError, match="exit code 3"):
         ensure_model_assets([w], tmp_path, run=bad, log=lambda *_: None)
 
