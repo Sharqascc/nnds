@@ -43,7 +43,7 @@ All 5 metrics AGREE across 3 methods:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req) as r:
+        with urllib.request.urlopen(req) as r:  # nosec B310 - hardcoded GitHub API URL, not user input
             pr = json.load(r)
             print("PR created:", pr["html_url"])
     except urllib.error.HTTPError as e:
