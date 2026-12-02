@@ -509,7 +509,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             str(REPO_ROOT / "scripts" / "summarize_run.py"),
             str(args.output_dir),
             "--video",
-            str(sample_video),
+            str(args.video),
         ],
         check=True,
     )
