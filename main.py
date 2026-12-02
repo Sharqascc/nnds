@@ -115,6 +115,44 @@ def verify_installation() -> None:
     )
 
 
+_INFORMATIONAL_FLAGS = {"-h", "--help", "--version", "--demo", "--self-check", "--dry-run"}
+
+
+def _flag_value(args: Sequence[str], flag: str) -> str | None:
+    for i, arg in enumerate(args):
+        if arg == flag and i + 1 < len(args):
+            return args[i + 1]
+        if arg.startswith(flag + "="):
+            return arg.split("=", 1)[1]
+    return None
+
+
+def required_asset_paths(args: Sequence[str]) -> list[Path]:
+    """Video and model weights the chosen detector will need."""
+    detector = _flag_value(args, "--detector") or "uvh-coco-fused"
+    assets = [_flag_value(args, "--video")]
+    if detector == "uvh-coco-fused":
+        assets += [
+            _flag_value(args, "--uvh-model") or "data/models/uvh26.pt",
+            _flag_value(args, "--coco-person-model") or "data/models/yolo11n.pt",
+        ]
+    elif detector == "yolo-cpu":
+        assets.append(_flag_value(args, "--yolo-weights") or "data/models/yolo11n.pt")
+    return [(REPO_ROOT / a) if not Path(a).is_absolute() else Path(a) for a in assets if a]
+
+
+def prepare_run_assets(args: Sequence[str]) -> None:
+    """Ensure the video (Git LFS) and model weights are real files before a run."""
+    if any(a in _INFORMATIONAL_FLAGS for a in args):
+        return
+    from src.utils.lfs_assets import ensure_lfs_assets
+    from src.utils.model_assets import ensure_model_assets
+
+    assets = required_asset_paths(args)
+    ensure_lfs_assets(assets, REPO_ROOT)
+    ensure_model_assets(assets, REPO_ROOT)
+
+
 def run_main_task(forwarded_args: Sequence[str]) -> None:
     print("[3/5] Running nnds")
 
@@ -127,6 +165,8 @@ def run_main_task(forwarded_args: Sequence[str]) -> None:
             "will run in the remaining-workflow stage."
         )
         return
+
+    prepare_run_assets(forwarded_args)
 
     command = [
         sys.executable,
@@ -203,61 +243,12 @@ def run_stage(name: str, command: list[str], optional_inputs: Sequence[Path] = (
 
 
 def ensure_lfs_video(video_path: Path) -> None:
-    """Ensure a Git LFS video is downloaded and is not just a pointer file."""
-
+    """Backward-compatible wrapper around the shared LFS helper."""
     if not video_path.exists():
         raise FileNotFoundError(f"Configured NNDS video does not exist: {video_path}")
+    from src.utils.lfs_assets import ensure_lfs_assets
 
-    # Git LFS pointer files are tiny text files beginning with this marker.
-    try:
-        head = video_path.read_bytes()[:200]
-    except OSError as exc:
-        raise RuntimeError(f"Could not read video file {video_path}: {exc}")
-
-    is_pointer = head.startswith(b"version https://git-lfs.github.com/spec/v1")
-
-    if video_path.stat().st_size < 1024 or is_pointer:
-        print(f"      Video appears to be a Git LFS pointer; pulling: {video_path}")
-        commands = [
-            ["apt-get", "update", "-qq"],
-            ["apt-get", "install", "-y", "-qq", "git-lfs"],
-            ["git", "lfs", "install"],
-            ["git", "lfs", "pull", "--include", str(video_path.relative_to(REPO_ROOT))],
-        ]
-
-        for command in commands:
-            completed = subprocess.run(
-                command,
-                cwd=str(REPO_ROOT),
-                capture_output=True,
-                text=True,
-            )
-            if completed.stdout:
-                print(completed.stdout.rstrip())
-            if completed.stderr:
-                print(completed.stderr.rstrip(), file=sys.stderr)
-            if completed.returncode != 0:
-                raise RuntimeError(
-                    f"Git LFS command failed with exit code "
-                    f"{completed.returncode}: {' '.join(command)}"
-                )
-
-    # Recheck after pulling.
-    try:
-        head = video_path.read_bytes()[:200]
-    except OSError as exc:
-        raise RuntimeError(f"Could not read video file {video_path}: {exc}")
-
-    if video_path.stat().st_size < 1024 or head.startswith(
-        b"version https://git-lfs.github.com/spec/v1"
-    ):
-        raise RuntimeError(
-            f"Git LFS video was not downloaded correctly: {video_path}. "
-            "Ensure the file is stored with Git LFS and that you have access "
-            "to its LFS storage."
-        )
-
-    print(f"      Video ready: {video_path} ({video_path.stat().st_size / 1024 / 1024:.1f} MB)")
+    ensure_lfs_assets([video_path], REPO_ROOT)
 
 
 def run_remaining_tasks(forwarded_args: Sequence[str] | None = None) -> None:
@@ -318,7 +309,7 @@ def run_remaining_tasks(forwarded_args: Sequence[str] | None = None) -> None:
                     "--detections",
                     str(pet_csv.with_name(pet_csv.stem + "_detections.csv")),
                     "--video-frames",
-                    "1838",
+                    "1837",
                 ],
             )
         )
@@ -434,6 +425,14 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def has_custom_run(forwarded_args: Sequence[str] | None) -> bool:
+    """True when the user passed their own analyzer arguments after `--`."""
+    args = list(forwarded_args or [])
+    if args and args[0] == "--":
+        args = args[1:]
+    return bool(args)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -474,7 +473,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     run_main_task(forwarded_args)
-    run_remaining_tasks()
+    if has_custom_run(forwarded_args):
+        print("[4/6] Skipping default workflow stages (custom run arguments given)")
+    else:
+        run_remaining_tasks()
     write_run_manifest()
 
     print("[done] Main entry-point workflow completed successfully.")
