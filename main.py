@@ -429,6 +429,14 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def has_custom_run(forwarded_args: Sequence[str] | None) -> bool:
+    """True when the user passed their own analyzer arguments after `--`."""
+    args = list(forwarded_args or [])
+    if args and args[0] == "--":
+        args = args[1:]
+    return bool(args)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -469,7 +477,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     run_main_task(forwarded_args)
-    run_remaining_tasks()
+    if has_custom_run(forwarded_args):
+        print("[4/6] Skipping default workflow stages (custom run arguments given)")
+    else:
+        run_remaining_tasks()
     write_run_manifest()
 
     print("[done] Main entry-point workflow completed successfully.")
