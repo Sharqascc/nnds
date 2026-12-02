@@ -313,7 +313,7 @@ def run_remaining_tasks(forwarded_args: Sequence[str] | None = None) -> None:
                     "--detections",
                     str(pet_csv.with_name(pet_csv.stem + "_detections.csv")),
                     "--video-frames",
-                    "1838",
+                    "1837",
                 ],
             )
         )
