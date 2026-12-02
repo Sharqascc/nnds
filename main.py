@@ -138,11 +138,7 @@ def required_asset_paths(args: Sequence[str]) -> list[Path]:
         ]
     elif detector == "yolo-cpu":
         assets.append(_flag_value(args, "--yolo-weights") or "data/models/yolo11n.pt")
-    return [
-        (REPO_ROOT / a) if not Path(a).is_absolute() else Path(a)
-        for a in assets
-        if a
-    ]
+    return [(REPO_ROOT / a) if not Path(a).is_absolute() else Path(a) for a in assets if a]
 
 
 def prepare_run_assets(args: Sequence[str]) -> None:

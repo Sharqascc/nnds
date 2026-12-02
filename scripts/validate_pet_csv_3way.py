@@ -1,4 +1,5 @@
 """Validate PET CSV row count three independent ways."""
+
 from __future__ import annotations
 
 import csv

@@ -26,9 +26,7 @@ def weight_ok(path: str | Path) -> bool:
         return True
     if not big and not magic:
         return False
-    raise RuntimeError(
-        f"weight checks disagree for {p} (size_ok={big}, zip_magic={magic})"
-    )
+    raise RuntimeError(f"weight checks disagree for {p} (size_ok={big}, zip_magic={magic})")
 
 
 def ensure_model_assets(

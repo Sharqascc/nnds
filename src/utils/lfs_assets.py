@@ -61,14 +61,11 @@ def _run(run: Callable, cmd: list[str], cwd: Path, log: Callable) -> None:
     if done.stdout:
         log(done.stdout.rstrip())
     if done.returncode != 0:
-        raise RuntimeError(
-            f"command failed ({done.returncode}): {' '.join(cmd)}\n{done.stderr}"
-        )
+        raise RuntimeError(f"command failed ({done.returncode}): {' '.join(cmd)}\n{done.stderr}")
 
 
 def _ensure_git_lfs(run: Callable, repo_root: Path, log: Callable) -> None:
-    probe = run(["git", "lfs", "version"], cwd=str(repo_root),
-                capture_output=True, text=True)
+    probe = run(["git", "lfs", "version"], cwd=str(repo_root), capture_output=True, text=True)
     if probe.returncode != 0:
         log("      git-lfs missing; installing")
         _run(run, ["apt-get", "update", "-qq"], repo_root, log)
