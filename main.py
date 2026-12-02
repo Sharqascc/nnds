@@ -474,9 +474,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             ensure_lfs_video(default_video)
             forwarded_args = [
                 *forwarded_args,
-                "--video", str(default_video),
-                "--detector", "uvh-coco-fused",
-                "--video-source", "GITI",
+                "--video",
+                str(default_video),
+                "--detector",
+                "uvh-coco-fused",
+                "--video-source",
+                "GITI",
             ]
         run_main_task(forwarded_args)
         # Self-validate the smoke run: 3-way stats on the analyzer outputs.
