@@ -433,6 +433,107 @@ def has_custom_run(forwarded_args: Sequence[str] | None) -> bool:
     return bool(args)
 
 
+def build_video_manifests(root="data", out="outputs"):
+    """Build per-intersection video manifests (GITI/MRC) with 3-way validation."""
+    import csv
+    import hashlib
+    from statistics import mean
+
+    VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
+
+    def classify(name):
+        n = name.lower()
+        if n.startswith("giti"):
+            return "GITI"
+        if n.startswith("mrc"):
+            return "MRC"
+        return "UNCLASSIFIED"
+
+    def scan_rglob(r):
+        return sorted(
+            p for p in r.rglob("*")
+            if p.suffix.lower() in VIDEO_EXTS and p.is_file()
+        )
+
+    def scan_walk(r):
+        found = []
+        for d, _, fs in os.walk(r):
+            for f in fs:
+                p = Path(d) / f
+                if p.suffix.lower() in VIDEO_EXTS and p.is_file():
+                    found.append(p)
+        return sorted(found)
+
+    def scan_find(r):
+        cmd = ["find", str(r), "-type", "f"]
+        for e in VIDEO_EXTS:
+            cmd += ["-o", "-iname", f"*{e}"]
+        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            raise RuntimeError(f"find failed: {res.stderr}")
+        return sorted(Path(x) for x in res.stdout.splitlines() if x)
+
+    def three_way(lists):
+        sets = [set(map(str, l)) for l in lists]
+        if not (sets[0] == sets[1] == sets[2]):
+            raise RuntimeError("3-way video scan disagreement — possible bug.")
+        return sorted(map(Path, sets[0]))
+
+    def ffprobe_dur(p):
+        try:
+            r = subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                 "-of", "default=noprint_wrappers=1:nokey=1", str(p)],
+                capture_output=True, text=True, timeout=30, check=False,
+            )
+            if r.returncode == 0 and r.stdout.strip():
+                return round(float(r.stdout.strip()), 3)
+            return ""
+        except Exception:
+            return ""
+
+    root, out = Path(root), Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    videos = three_way([scan_rglob(root), scan_walk(root), scan_find(root)])
+    rows = [
+        {
+            "intersection": classify(p.name),
+            "filename": p.name,
+            "relative_path": str(p.relative_to(root)),
+            "size_bytes": p.stat().st_size,
+            "duration_seconds": ffprobe_dur(p),
+        }
+        for p in videos
+    ]
+    fields = ["intersection", "filename", "relative_path", "size_bytes", "duration_seconds"]
+    for name, subset in [
+        ("video_manifest_all.csv", rows),
+        ("video_manifest_giti.csv", [r for r in rows if r["intersection"] == "GITI"]),
+        ("video_manifest_mrc.csv", [r for r in rows if r["intersection"] == "MRC"]),
+    ]:
+        with open(out / name, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=fields)
+            w.writeheader()
+            w.writerows(subset)
+    for inter in ("GITI", "MRC"):
+        sizes = [r["size_bytes"] for r in rows if r["intersection"] == inter]
+        durs = [
+            float(r["duration_seconds"])
+            for r in rows
+            if r["intersection"] == inter and r["duration_seconds"]
+        ]
+        if not sizes:
+            print(f"{inter}: 0 clips")
+            continue
+        line = f"{inter}: {len(sizes)} clips, mean size {mean(sizes):.0f} bytes"
+        if durs:
+            line += f", mean duration {mean(durs):.2f} s"
+        print(line)
+    unclassified = [r["filename"] for r in rows if r["intersection"] == "UNCLASSIFIED"]
+    if unclassified:
+        print(f"WARNING: {len(unclassified)} unclassified video(s): {unclassified}")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
@@ -500,6 +601,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("[4/6] Skipping default workflow stages (custom run arguments given)")
     else:
         run_remaining_tasks()
+    build_video_manifests(root=str(REPO_ROOT / "data"), out=str(args.output_dir))
+
     write_run_manifest()
 
     summary_video = _flag_value(forwarded_args, "--video") or str(
