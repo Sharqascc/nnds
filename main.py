@@ -450,10 +450,7 @@ def build_video_manifests(root="data", out="outputs"):
         return "UNCLASSIFIED"
 
     def scan_rglob(r):
-        return sorted(
-            p for p in r.rglob("*")
-            if p.suffix.lower() in VIDEO_EXTS and p.is_file()
-        )
+        return sorted(p for p in r.rglob("*") if p.suffix.lower() in VIDEO_EXTS and p.is_file())
 
     def scan_walk(r):
         found = []
@@ -482,9 +479,20 @@ def build_video_manifests(root="data", out="outputs"):
     def ffprobe_dur(p):
         try:
             r = subprocess.run(
-                ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                 "-of", "default=noprint_wrappers=1:nokey=1", str(p)],
-                capture_output=True, text=True, timeout=30, check=False,
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "format=duration",
+                    "-of",
+                    "default=noprint_wrappers=1:nokey=1",
+                    str(p),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
             )
             if r.returncode == 0 and r.stdout.strip():
                 return round(float(r.stdout.strip()), 3)
