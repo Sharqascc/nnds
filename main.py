@@ -502,6 +502,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_remaining_tasks()
     write_run_manifest()
 
+    summary_video = _flag_value(forwarded_args, "--video") or str(
+        REPO_ROOT / "data" / "sample_data" / "GITI_traffic_video.mp4"
+    )
+
     # Self-validate the run: compute key stats 3 independent ways, fail loudly on disagreement.
     subprocess.run(
         [
@@ -509,7 +513,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             str(REPO_ROOT / "scripts" / "summarize_run.py"),
             str(args.output_dir),
             "--video",
-            str(args.video),
+            summary_video,
         ],
         check=True,
     )
