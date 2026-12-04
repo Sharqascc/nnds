@@ -433,6 +433,93 @@ def has_custom_run(forwarded_args: Sequence[str] | None) -> bool:
     return bool(args)
 
 
+INTERSECTIONS = ("GITI", "MRC")
+
+
+def classify_intersection(name):
+    """Capital-only prefix rule: GITI*, MRC*, anything else is UNCLASSIFIED."""
+    base = Path(str(name)).name
+    if base.startswith("GITI"):
+        return "GITI"
+    if base.startswith("MRC"):
+        return "MRC"
+    return "UNCLASSIFIED"
+
+
+def add_video_source(args):
+    """Add --video-source from the video filename when the user did not give one."""
+    args = list(args)
+    if any(a == "--video-source" or a.startswith("--video-source=") for a in args):
+        return args
+    video = None
+    for i, a in enumerate(args):
+        if a == "--video" and i + 1 < len(args):
+            video = args[i + 1]
+        elif a.startswith("--video="):
+            video = a.split("=", 1)[1]
+    if video is None:
+        return args
+    return [*args, "--video-source", classify_intersection(video)]
+
+
+def gather_results_by_intersection(outputs_dir):
+    """Split petevents_bev.csv by intersection; every count is computed 3 ways."""
+    import csv
+    import json
+    import math
+    import statistics
+    from collections import Counter
+
+    import numpy as np
+    import pandas as pd
+
+    outputs_dir = Path(outputs_dir)
+    src = outputs_dir / "petevents_bev.csv"
+    if not src.exists():
+        print("      No petevents_bev.csv found; skipping per-intersection gathering")
+        return {}
+
+    def norm(site):
+        return site if site in INTERSECTIONS else "UNCLASSIFIED"
+
+    df = pd.read_csv(src, keep_default_na=False)
+    if "site" not in df.columns:
+        raise RuntimeError("petevents_bev.csv has no 'site' column")
+    df["_group"] = df["site"].astype(str).map(norm)
+
+    c_pandas = dict(df["_group"].value_counts())
+    with open(src, newline="") as f:
+        c_csv = dict(Counter(norm(row.get("site", "")) for row in csv.DictReader(f)))
+    lines = src.read_text().splitlines()
+    idx = lines[0].split(",").index("site")
+    c_raw = dict(Counter(norm(ln.split(",")[idx]) for ln in lines[1:] if ln.strip()))
+    if not (c_pandas == c_csv == c_raw):
+        raise RuntimeError(f"3-way count disagreement: pandas={c_pandas} csv={c_csv} raw={c_raw}")
+
+    dest = outputs_dir / "by_intersection"
+    summary = {}
+    dest.mkdir(parents=True, exist_ok=True)
+    for group, count in sorted(c_pandas.items()):
+        sub = df[df["_group"] == group].drop(columns=["_group"])
+        folder = dest / group
+        folder.mkdir(parents=True, exist_ok=True)
+        sub.to_csv(folder / "petevents.csv", index=False)
+        entry = {"events": int(count)}
+        if "pet" in sub.columns:
+            vals = pd.to_numeric(sub["pet"], errors="coerce").dropna().tolist()
+            if vals:
+                m1 = statistics.mean(vals)
+                m2 = sum(vals) / len(vals)
+                m3 = float(np.mean(vals))
+                if not (math.isclose(m1, m2, rel_tol=1e-9) and math.isclose(m1, m3, rel_tol=1e-9)):
+                    raise RuntimeError(f"3-way mean PET disagreement for {group}: {[m1, m2, m3]}")
+                entry["mean_pet"] = m1
+        summary[group] = entry
+        print(f"      {group}: {entry}")
+    (dest / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    return summary
+
+
 def build_video_manifests(root="data", out="outputs"):
     """Build per-intersection video manifests (GITI/MRC) with 3-way validation."""
     import csv
@@ -442,12 +529,7 @@ def build_video_manifests(root="data", out="outputs"):
     VIDEO_EXTS = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
 
     def classify(name):
-        n = name.lower()
-        if n.startswith("giti"):
-            return "GITI"
-        if n.startswith("mrc"):
-            return "MRC"
-        return "UNCLASSIFIED"
+        return classify_intersection(name)
 
     def scan_rglob(r):
         return sorted(p for p in r.rglob("*") if p.suffix.lower() in VIDEO_EXTS and p.is_file())
@@ -574,12 +656,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return result.returncode
 
-    forwarded_args = args.cli_args
+    forwarded_args = add_video_source(args.cli_args)
 
     # A frame-limited invocation is a smoke test: run only the analyzer.
     if any(arg == "--max-frames" or arg.startswith("--max-frames=") for arg in forwarded_args):
+        default_video = REPO_ROOT / "data" / "sample_data" / "GITI_traffic_video.mp4"
         if "--video" not in forwarded_args:
-            default_video = REPO_ROOT / "data" / "sample_data" / "GITI_traffic_video.mp4"
             ensure_lfs_video(default_video)
             forwarded_args = [
                 *forwarded_args,
@@ -598,7 +680,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 str(REPO_ROOT / "scripts" / "summarize_run.py"),
                 str(REPO_ROOT / "outputs"),
                 "--video",
-                str(default_video),
+                str(_flag_value(forwarded_args, "--video") or default_video),
             ],
             check=True,
         )
@@ -612,6 +694,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     build_video_manifests(root=str(REPO_ROOT / "data"), out=str(args.output_dir))
 
     write_run_manifest()
+    gather_results_by_intersection(REPO_ROOT / "outputs")
 
     summary_video = _flag_value(forwarded_args, "--video") or str(
         REPO_ROOT / "data" / "sample_data" / "GITI_traffic_video.mp4"
