@@ -24,3 +24,8 @@ change is reproducible from its commit SHA alone. Nothing is lost when
 the Colab runtime restarts.
 
 <!-- coderabbit-retrigger -->
+
+## Standing Rules
+
+1. **`main.py` is the single entry point.** All runs (Colab, CI, local) must go through `main.py`. Do not introduce or use alternative top-level entry points (`run_colab.py`, raw `nnds` CLI, notebook cells) that bypass `main.py`'s orchestration.
+2. **Triple-compute protocol.** Never trust a single way of computing something. Compute it 3 different ways. If all three agree, use the result (validated via `statistics.mean` as the standard answer key). If they disagree, you found a bug — rewrite the code before merging.
