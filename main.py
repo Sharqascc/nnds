@@ -463,12 +463,12 @@ def build_video_manifests(root="data", out="outputs"):
 
     def scan_find(r):
         cmd = ["find", str(r), "-type", "f"]
-        for e in VIDEO_EXTS:
-            cmd += ["-o", "-iname", f"*{e}"]
         res = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if res.returncode != 0:
             raise RuntimeError(f"find failed: {res.stderr}")
-        return sorted(Path(x) for x in res.stdout.splitlines() if x)
+        return sorted(
+            Path(x) for x in res.stdout.splitlines() if x and Path(x).suffix.lower() in VIDEO_EXTS
+        )
 
     def three_way(lists):
         sets = [set(map(str, l)) for l in lists]
