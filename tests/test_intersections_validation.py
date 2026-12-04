@@ -199,12 +199,12 @@ def test_gather_inf_pet_expectation(tmp_path):
     assert got["GITI"]["mean_pet"] == math.inf
 
 
-def test_gather_embedded_newline_is_reported_as_disagreement(tmp_path):
-    # Documents a known limitation: the raw-line leg cannot parse a quoted newline,
-    # so a legal CSV stops the run loudly instead of being counted silently.
+def test_gather_embedded_newline_now_agrees(tmp_path):
+    # The raw-line leg was replaced with csv.reader, which handles quoted
+    # embedded newlines correctly. All three legs must now agree.
     (tmp_path / "petevents_bev.csv").write_text('event_id,site,note\n1,GITI,"a\nb,c"\n')
-    with pytest.raises(RuntimeError, match="3-way count disagreement"):
-        main.gather_results_by_intersection(tmp_path)
+    got = main.gather_results_by_intersection(tmp_path)
+    assert got == {"GITI": {"events": 1}}
 
 
 def test_gather_without_results_file(tmp_path):
@@ -243,3 +243,55 @@ def test_add_video_source_does_not_mutate_input():
     snapshot = list(original)
     main.add_video_source(original)
     assert original == snapshot
+
+
+# --- detections copy + grid config selection ---
+
+
+def test_gather_copies_detections_to_matching_site(tmp_path):
+    _write(tmp_path, [(1, "GITI", 0.5), (2, "GITI", 1.5)])
+    pd.DataFrame({"frame": [0, 1], "track_id": [1, 2], "conf": [0.9, 0.8]}).to_csv(
+        tmp_path / "petevents_bev_detections.csv", index=False
+    )
+    got = main.gather_results_by_intersection(tmp_path)
+    assert got["GITI"]["events"] == 2
+    assert got["GITI"]["detections"] == 2
+    saved = pd.read_csv(tmp_path / "by_intersection" / "GITI" / "detections.csv")
+    assert len(saved) == 2
+
+
+def test_gather_detections_ambiguous_site_skips(tmp_path):
+    _write(tmp_path, [(1, "GITI", 0.5), (2, "MRC", 0.5)])
+    pd.DataFrame({"frame": [0], "track_id": [1]}).to_csv(
+        tmp_path / "petevents_bev_detections.csv", index=False
+    )
+    got = main.gather_results_by_intersection(tmp_path)
+    assert "detections" not in got.get("GITI", {})
+    assert "detections" not in got.get("MRC", {})
+
+
+def test_gather_detections_without_petevents_skips(tmp_path):
+    pd.DataFrame({"frame": [0], "track_id": [1]}).to_csv(
+        tmp_path / "petevents_bev_detections.csv", index=False
+    )
+    assert main.gather_results_by_intersection(tmp_path) == {}
+
+
+def test_add_grid_config_giti_adds_config():
+    args = main.add_grid_config(["--video", "GITI_a.mp4", "--video-source", "GITI"])
+    assert args[-2:] == ["--grid-config", "configs/GITI_grid_config.json"]
+
+
+def test_add_grid_config_mrc_raises_when_missing():
+    with pytest.raises(RuntimeError, match="grid config for MRC not found"):
+        main.add_grid_config(["--video", "MRC_b.mp4", "--video-source", "MRC"])
+
+
+def test_add_grid_config_explicit_flag_left_alone():
+    args = ["--video", "GITI_a.mp4", "--video-source", "GITI", "--grid-config", "custom.json"]
+    assert main.add_grid_config(args) == args
+
+
+def test_add_grid_config_unknown_site_left_alone():
+    args = ["--video", "other.mp4", "--video-source", "UNCLASSIFIED"]
+    assert main.add_grid_config(args) == args
