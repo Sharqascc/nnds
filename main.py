@@ -462,8 +462,45 @@ def add_video_source(args):
     return [*args, "--video-source", classify_intersection(video)]
 
 
+GRID_CONFIGS = {
+    "GITI": "configs/GITI_grid_config.json",
+    "MRC": "configs/MRC_grid_config.json",
+}
+
+
+def add_grid_config(args):
+    """Add --grid-config from the video-source when the user did not give one.
+
+    Spec: each intersection has its own grid config. If the config file for the
+    detected site does not exist, raise instead of silently reusing another
+    site's grid (which would produce invalid grid_cell values).
+    """
+    args = list(args)
+    if any(a == "--grid-config" or a.startswith("--grid-config=") for a in args):
+        return args
+    source = None
+    for i, a in enumerate(args):
+        if a == "--video-source" and i + 1 < len(args):
+            source = args[i + 1]
+        elif a.startswith("--video-source="):
+            source = a.split("=", 1)[1]
+    if source not in GRID_CONFIGS:
+        return args
+    rel = GRID_CONFIGS[source]
+    if not (REPO_ROOT / rel).exists():
+        raise RuntimeError(
+            f"grid config for {source} not found: {rel}; refusing to reuse another site's grid"
+        )
+    return [*args, "--grid-config", rel]
+
+
 def gather_results_by_intersection(outputs_dir):
-    """Split petevents_bev.csv by intersection; every count is computed 3 ways."""
+    """Split petevents_bev.csv by intersection; copy detections whole; 3-way checks.
+
+    Detections CSV has no site column: one run processes one video, so the whole
+    detections file belongs to one intersection. It is copied (not split) into
+    the folder matching the petevents site, with a 3-way row-count check.
+    """
     import csv
     import json
     import math
@@ -474,33 +511,40 @@ def gather_results_by_intersection(outputs_dir):
     import pandas as pd
 
     outputs_dir = Path(outputs_dir)
+    dest = outputs_dir / "by_intersection"
+    dest.mkdir(parents=True, exist_ok=True)
+    summary = {}
+
+    def norm(site):
+        return site if site in INTERSECTIONS else "UNCLASSIFIED"
+
+    def three_way_counts(path, site_col):
+        df = pd.read_csv(path, keep_default_na=False)
+        if site_col not in df.columns:
+            raise RuntimeError(f"{path.name} has no '{site_col}' column")
+        leg1 = Counter(norm(str(s)) for s in df[site_col])
+        with open(path, newline="") as f:
+            leg2 = Counter(norm(row.get(site_col, "")) for row in csv.DictReader(f))
+        with open(path, newline="") as f:
+            reader = csv.reader(f)
+            header = next(reader)
+            idx = header.index(site_col)
+            leg3 = Counter(norm(row[idx]) for row in reader if row)
+        if not (leg1 == leg2 == leg3):
+            raise RuntimeError(
+                f"3-way count disagreement for {path.name}: "
+                f"pandas={dict(leg1)} dictreader={dict(leg2)} reader={dict(leg3)}"
+            )
+        return df, leg1
+
     src = outputs_dir / "petevents_bev.csv"
     if not src.exists():
         print("      No petevents_bev.csv found; skipping per-intersection gathering")
         return {}
 
-    def norm(site):
-        return site if site in INTERSECTIONS else "UNCLASSIFIED"
-
-    df = pd.read_csv(src, keep_default_na=False)
-    if "site" not in df.columns:
-        raise RuntimeError("petevents_bev.csv has no 'site' column")
-    df["_group"] = df["site"].astype(str).map(norm)
-
-    c_pandas = dict(df["_group"].value_counts())
-    with open(src, newline="") as f:
-        c_csv = dict(Counter(norm(row.get("site", "")) for row in csv.DictReader(f)))
-    lines = src.read_text().splitlines()
-    idx = lines[0].split(",").index("site")
-    c_raw = dict(Counter(norm(ln.split(",")[idx]) for ln in lines[1:] if ln.strip()))
-    if not (c_pandas == c_csv == c_raw):
-        raise RuntimeError(f"3-way count disagreement: pandas={c_pandas} csv={c_csv} raw={c_raw}")
-
-    dest = outputs_dir / "by_intersection"
-    summary = {}
-    dest.mkdir(parents=True, exist_ok=True)
-    for group, count in sorted(c_pandas.items()):
-        sub = df[df["_group"] == group].drop(columns=["_group"])
+    df, counts = three_way_counts(src, "site")
+    for group, count in sorted(counts.items()):
+        sub = df[df["site"].astype(str).map(norm) == group]
         folder = dest / group
         folder.mkdir(parents=True, exist_ok=True)
         sub.to_csv(folder / "petevents.csv", index=False)
@@ -516,6 +560,35 @@ def gather_results_by_intersection(outputs_dir):
                 entry["mean_pet"] = m1
         summary[group] = entry
         print(f"      {group}: {entry}")
+
+    # Detections: whole file belongs to one intersection (single-video run).
+    dsrc = outputs_dir / "petevents_bev_detections.csv"
+    if dsrc.exists():
+        sites = set(df["site"].astype(str).map(norm))
+        if len(sites) == 1:
+            group = sites.pop()
+            ddf = pd.read_csv(dsrc, keep_default_na=False)
+            # Site-agnostic 3-way row count (all rows belong to one site)
+            with open(dsrc, newline="") as f:
+                leg2 = sum(1 for _ in csv.DictReader(f))
+            with open(dsrc, newline="") as f:
+                leg3 = sum(1 for _ in csv.reader(f)) - 1  # minus header
+            if not (len(ddf) == leg2 == leg3):
+                raise RuntimeError(
+                    f"3-way detections count disagreement: pandas={len(ddf)} "
+                    f"dictreader={leg2} reader={leg3}"
+                )
+            folder = dest / group
+            folder.mkdir(parents=True, exist_ok=True)
+            ddf.to_csv(folder / "detections.csv", index=False)
+            summary.setdefault(group, {})["detections"] = len(ddf)
+            print(f"      {group}: detections={len(ddf)}")
+        else:
+            print(
+                "      Skipping detections gather: petevents site is ambiguous "
+                f"({sorted(sites)}); refusing to guess"
+            )
+
     (dest / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
 
@@ -656,7 +729,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return result.returncode
 
-    forwarded_args = add_video_source(args.cli_args)
+    forwarded_args = add_grid_config(add_video_source(args.cli_args))
 
     # A frame-limited invocation is a smoke test: run only the analyzer.
     if any(arg == "--max-frames" or arg.startswith("--max-frames=") for arg in forwarded_args):
@@ -684,6 +757,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             ],
             check=True,
         )
+        gather_results_by_intersection(REPO_ROOT / "outputs")
         return 0
 
     run_main_task(forwarded_args)
