@@ -78,3 +78,21 @@ def test_gather_groups_results(tmp_path):
 
 def test_gather_without_results_is_noop(tmp_path):
     assert main.gather_results_by_intersection(tmp_path) == {}
+
+
+def test_gather_handles_oversized_field(tmp_path):
+    import csv
+    from main import gather_results_by_intersection
+
+    big = "x" * 200_000  # exceeds the default 131072 field limit
+    p = tmp_path / "petevents_bev.csv"
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["site", "blob"])
+        w.writerow(["GITI", big])
+        w.writerow(["GITI", "small"])
+
+    gather_results_by_intersection(tmp_path)
+
+    giti = tmp_path / "by_intersection" / "GITI" / "petevents.csv"
+    assert giti.exists()
