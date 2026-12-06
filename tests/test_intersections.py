@@ -82,6 +82,7 @@ def test_gather_without_results_is_noop(tmp_path):
 
 def test_gather_handles_oversized_field(tmp_path):
     import csv
+
     from main import gather_results_by_intersection
 
     big = "x" * 200_000  # exceeds the default 131072 field limit
