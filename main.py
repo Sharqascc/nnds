@@ -519,6 +519,7 @@ def gather_results_by_intersection(outputs_dir):
         return site if site in INTERSECTIONS else "UNCLASSIFIED"
 
     def three_way_counts(path, site_col):
+        csv.field_size_limit(10**9)  # tolerate oversized fields
         df = pd.read_csv(path, keep_default_na=False)
         if site_col not in df.columns:
             raise RuntimeError(f"{path.name} has no '{site_col}' column")
