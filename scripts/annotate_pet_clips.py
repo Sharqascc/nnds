@@ -1,4 +1,3 @@
-
 import argparse
 import csv
 import json
@@ -23,8 +22,10 @@ def load_events(path):
     rows.sort(key=lambda r: r["_frame"])
     return rows
 
+
 def to_map(pts):
     return {int(p["frame"]): (float(p["x_pixel"]), float(p["y_pixel"])) for p in pts}
+
 
 def fnum(v):
     try:
@@ -32,27 +33,31 @@ def fnum(v):
     except (TypeError, ValueError):
         return 0.0
 
-def put(img, text, org, scale=0.55, color=(255,255,255), thick=1):
+
+def put(img, text, org, scale=0.55, color=(255, 255, 255), thick=1):
     cv2.putText(img, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
+
 
 def draw_box(img, xy, color, label):
     x, y = int(xy[0]), int(xy[1])
     hw, hh = 55, 72
     ov = img.copy()
-    cv2.rectangle(ov, (x-hw, y-hh), (x+hw, y+hh), color, -1)
+    cv2.rectangle(ov, (x - hw, y - hh), (x + hw, y + hh), color, -1)
     img[:] = cv2.addWeighted(ov, 0.18, img, 0.82, 0)
-    cv2.rectangle(img, (x-hw, y-hh), (x+hw, y+hh), color, 3)
-    put(img, label, (x-hw, y-hh-8), 0.6, color, 2)
+    cv2.rectangle(img, (x - hw, y - hh), (x + hw, y + hh), color, 3)
+    put(img, label, (x - hw, y - hh - 8), 0.6, color, 2)
     return (x, y)
+
 
 def crossing(ma, mb, lo, hi):
     best = (1e18, None)
     for f in range(lo, hi + 1):
         if f in ma and f in mb:
-            d = ((ma[f][0]-mb[f][0])**2 + (ma[f][1]-mb[f][1])**2) ** 0.5
+            d = ((ma[f][0] - mb[f][0]) ** 2 + (ma[f][1] - mb[f][1]) ** 2) ** 0.5
             if d < best[0]:
-                best = (d, ((ma[f][0]+mb[f][0])/2, (ma[f][1]+mb[f][1])/2, f))
+                best = (d, ((ma[f][0] + mb[f][0]) / 2, (ma[f][1] + mb[f][1]) / 2, f))
     return best[1]
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -105,7 +110,7 @@ def main():
 
             if cross:
                 cv2.circle(frame, (int(cross[0]), int(cross[1])), 18, (0, 0, 255), 2)
-                put(frame, "X", (int(cross[0])-9, int(cross[1])+7), 0.7, (0, 0, 255), 2)
+                put(frame, "X", (int(cross[0]) - 9, int(cross[1]) + 7), 0.7, (0, 0, 255), 2)
 
             pos_a = pos_b = None
             if n in ma:
@@ -119,24 +124,31 @@ def main():
             cv2.rectangle(ov, (0, 0), (W, 70), (0, 0, 0), -1)
             frame = cv2.addWeighted(ov, 0.5, frame, 0.5, 0)
             put(frame, f"FRAME {n:04d}", (20, 46), 1.2, (0, 255, 255), 3)
-            put(frame, f"t={n/fps:6.2f}s", (W - 240, 46), 0.9, (255, 255, 255), 2)
+            put(frame, f"t={n / fps:6.2f}s", (W - 240, 46), 0.9, (255, 255, 255), 2)
 
             if n < fx:
-                timer_txt, timer_col = f"WAIT  1st exits in {(fx-n)/fps:5.2f}s", (200, 200, 200)
+                timer_txt, timer_col = f"WAIT  1st exits in {(fx - n) / fps:5.2f}s", (200, 200, 200)
             elif n < sx:
-                timer_txt, timer_col = f"RUN   +{(n-fx)/fps:5.2f}s", (0, 255, 0)
+                timer_txt, timer_col = f"RUN   +{(n - fx) / fps:5.2f}s", (0, 255, 0)
             else:
-                timer_txt, timer_col = f"STOP  PET = {(sx-fx)/fps:.2f}s", (0, 200, 255)
+                timer_txt, timer_col = f"STOP  PET = {(sx - fx) / fps:.2f}s", (0, 200, 255)
             ov = frame.copy()
-            cv2.rectangle(ov, (W//2 - 260, 84), (W//2 + 260, 150), (0, 0, 0), -1)
+            cv2.rectangle(ov, (W // 2 - 260, 84), (W // 2 + 260, 150), (0, 0, 0), -1)
             frame = cv2.addWeighted(ov, 0.55, frame, 0.45, 0)
-            put(frame, timer_txt, (W//2 - 230, 130), 1.0, timer_col, 3)
+            put(frame, timer_txt, (W // 2 - 230, 130), 1.0, timer_col, 3)
 
             y0 = H - 250
             ov = frame.copy()
             cv2.rectangle(ov, (10, y0), (820, H - 15), (0, 0, 0), -1)
             frame = cv2.addWeighted(ov, 0.55, frame, 0.45, 0)
-            put(frame, f"EVENT {e['event_id']}   PET(csv)={e['_pet']:.3f}s   PET(calc)={pet_calc:.3f}s", (24, y0+32), 0.6, (0, 255, 0), 2)
+            put(
+                frame,
+                f"EVENT {e['event_id']}   PET(csv)={e['_pet']:.3f}s   PET(calc)={pet_calc:.3f}s",
+                (24, y0 + 32),
+                0.6,
+                (0, 255, 0),
+                2,
+            )
             lines = [
                 f"FOCUS pair:  A={e['track_a']}   B={e['track_b']}",
                 f"1st vehicle ({first}, id {f_id}) exits   t={fnum(ft):.2f}s  frame {fx}",
@@ -146,12 +158,15 @@ def main():
                 f"{a.site} | {a.detector}",
             ]
             for i, ln in enumerate(lines):
-                put(frame, ln, (24, y0+70+i*30), 0.5)
+                put(frame, ln, (24, y0 + 70 + i * 30), 0.5)
 
             out.write(frame)
         cap.release()
         out.release()
-        print(f"event {e['event_id']}: frames {end-start+1}  PET={pet_calc:.3f}s  first={first}")
+        print(
+            f"event {e['event_id']}: frames {end - start + 1}  PET={pet_calc:.3f}s  first={first}"
+        )
+
 
 if __name__ == "__main__":
     main()

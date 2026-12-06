@@ -1,4 +1,3 @@
-
 import argparse
 import csv
 
@@ -18,14 +17,17 @@ def load_events(path):
     rows.sort(key=lambda r: r["_frame"])
     return rows
 
+
 def fnum(v):
     try:
         return float(v)
     except (TypeError, ValueError):
         return 0.0
 
-def put(img, text, org, scale=0.55, color=(255,255,255), thick=1):
+
+def put(img, text, org, scale=0.55, color=(255, 255, 255), thick=1):
     cv2.putText(img, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -71,15 +73,21 @@ def main():
             ov = frame.copy()
             cv2.rectangle(ov, (10, y0), (720, h - 20), (0, 0, 0), -1)
             frame = cv2.addWeighted(ov, 0.45, frame, 0.55, 0)
-            put(frame, f"EVENT {active['event_id']}   PET={active['_pet']:.3f}s  ({active['pet_status']})",
-                (20, y0 + 30), 0.62, (0, 255, 0), 2)
+            put(
+                frame,
+                f"EVENT {active['event_id']}   PET={active['_pet']:.3f}s  ({active['pet_status']})",
+                (20, y0 + 30),
+                0.62,
+                (0, 255, 0),
+                2,
+            )
             lines = [
                 f"tracks: {active['track_a']} <-> {active['track_b']}",
                 f"conflict: {active['conflict_type']}   grid: {active['grid_cell']}",
-                f"A  entry {fnum(active['track_a_entry_frame'])/fps:5.2f}s   exit {fnum(active['track_a_exit_frame'])/fps:5.2f}s",
-                f"B  entry {fnum(active['track_b_entry_frame'])/fps:5.2f}s   exit {fnum(active['track_b_exit_frame'])/fps:5.2f}s",
+                f"A  entry {fnum(active['track_a_entry_frame']) / fps:5.2f}s   exit {fnum(active['track_a_exit_frame']) / fps:5.2f}s",
+                f"B  entry {fnum(active['track_b_entry_frame']) / fps:5.2f}s   exit {fnum(active['track_b_exit_frame']) / fps:5.2f}s",
                 f"overlap: {fnum(active['overlap_duration_s']):.3f}s",
-                f"event at t={et:.2f}s   now {t-et:+.2f}s",
+                f"event at t={et:.2f}s   now {t - et:+.2f}s",
             ]
             for i, ln in enumerate(lines):
                 put(frame, ln, (20, y0 + 66 + i * 30), 0.52)
@@ -99,6 +107,7 @@ def main():
     cap.release()
     out.release()
     print("wrote", a.out, "| events:", len(events))
+
 
 if __name__ == "__main__":
     main()
