@@ -1,7 +1,12 @@
 
-import argparse, csv, json, os
-import numpy as np
+import argparse
+import csv
+import json
+import os
+
 import cv2
+import numpy as np
+
 
 def load_events(path):
     rows = []
@@ -22,8 +27,10 @@ def to_map(pts):
     return {int(p["frame"]): (float(p["x_pixel"]), float(p["y_pixel"])) for p in pts}
 
 def fnum(v):
-    try: return float(v)
-    except (TypeError, ValueError): return 0.0
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
 
 def put(img, text, org, scale=0.55, color=(255,255,255), thick=1):
     cv2.putText(img, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
@@ -61,7 +68,8 @@ def main():
     events = load_events(a.csv)
     cap = cv2.VideoCapture(a.video)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)); H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     cap.release()
 
     for e in events:
@@ -78,7 +86,8 @@ def main():
             ft, st = e["track_a_exit_time_sec"], e["track_b_entry_time_sec"]
             f_id, s_id = e["track_a"], e["track_b"]
 
-        fx = int(fnum(fx)); sx = int(fnum(sx))
+        fx = int(fnum(fx))
+        sx = int(fnum(sx))
         pet_calc = (sx - fx) / fps
         start = max(0, min(fx, sx) - a.pad)
         end = max(fx, sx) + a.pad
@@ -91,7 +100,8 @@ def main():
 
         for n in range(start, end + 1):
             ok, frame = cap.read()
-            if not ok: break
+            if not ok:
+                break
 
             if cross:
                 cv2.circle(frame, (int(cross[0]), int(cross[1])), 18, (0, 0, 255), 2)
@@ -139,7 +149,8 @@ def main():
                 put(frame, ln, (24, y0+70+i*30), 0.5)
 
             out.write(frame)
-        cap.release(); out.release()
+        cap.release()
+        out.release()
         print(f"event {e['event_id']}: frames {end-start+1}  PET={pet_calc:.3f}s  first={first}")
 
 if __name__ == "__main__":

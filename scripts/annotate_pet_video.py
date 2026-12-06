@@ -1,6 +1,9 @@
 
-import argparse, csv
+import argparse
+import csv
+
 import cv2
+
 
 def load_events(path):
     rows = []
@@ -16,8 +19,10 @@ def load_events(path):
     return rows
 
 def fnum(v):
-    try: return float(v)
-    except (TypeError, ValueError): return 0.0
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
 
 def put(img, text, org, scale=0.55, color=(255,255,255), thick=1):
     cv2.putText(img, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
@@ -35,14 +40,16 @@ def main():
     events = load_events(a.csv)
     cap = cv2.VideoCapture(a.video)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)); h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     dur = total / fps
     out = cv2.VideoWriter(a.out, cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
 
     while True:
         ok, frame = cap.read()
-        if not ok: break
+        if not ok:
+            break
         n = int(cap.get(cv2.CAP_PROP_POS_FRAMES)) - 1
         t = n / fps
 
@@ -55,7 +62,8 @@ def main():
         active = None
         for e in events:
             if abs(t - e["_frame"] / fps) <= a.window:
-                active = e; break
+                active = e
+                break
 
         if active is not None:
             et = active["_frame"] / fps
@@ -88,7 +96,8 @@ def main():
 
         out.write(frame)
 
-    cap.release(); out.release()
+    cap.release()
+    out.release()
     print("wrote", a.out, "| events:", len(events))
 
 if __name__ == "__main__":
