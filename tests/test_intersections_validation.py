@@ -175,7 +175,7 @@ def test_gather_empty_file_raises_empty_data_error(tmp_path):
 
 def test_gather_missing_site_column_raises(tmp_path):
     _write(tmp_path, [(1, 0.5)], columns=("event_id", "pet"))
-    with pytest.raises(RuntimeError, match="no 'site' column"):
+    with pytest.raises(RuntimeError, match="no 'video_source' column"):
         main.gather_results_by_intersection(tmp_path)
 
 

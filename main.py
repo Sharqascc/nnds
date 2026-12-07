@@ -543,9 +543,11 @@ def gather_results_by_intersection(outputs_dir):
         print("      No petevents_bev.csv found; skipping per-intersection gathering")
         return {}
 
-    df, counts = three_way_counts(src, "site")
+    _cols = pd.read_csv(src, nrows=0).columns
+    site_col = "site" if "site" in _cols else "video_source"
+    df, counts = three_way_counts(src, site_col)
     for group, count in sorted(counts.items()):
-        sub = df[df["site"].astype(str).map(norm) == group]
+        sub = df[df[site_col].astype(str).map(norm) == group]
         folder = dest / group
         folder.mkdir(parents=True, exist_ok=True)
         sub.to_csv(folder / "petevents.csv", index=False)
@@ -565,7 +567,7 @@ def gather_results_by_intersection(outputs_dir):
     # Detections: whole file belongs to one intersection (single-video run).
     dsrc = outputs_dir / "petevents_bev_detections.csv"
     if dsrc.exists():
-        sites = set(df["site"].astype(str).map(norm))
+        sites = set(df[site_col].astype(str).map(norm))
         if len(sites) == 1:
             group = sites.pop()
             ddf = pd.read_csv(dsrc, keep_default_na=False)
@@ -592,6 +594,75 @@ def gather_results_by_intersection(outputs_dir):
 
     (dest / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
+
+
+CONSOLIDATION_KEY = ("source_video", "frame", "track_a", "track_b", "conflict_type")
+
+
+def consolidate_site_results(outputs_dir, video):
+    """Merge this run's per-site PET events into a growing consolidated file.
+
+    One run = one video = one site. The raw CSV has no per-video identity
+    (video_source is only GITI/MRC), so we stamp `source_video` from the
+    filename. Re-running the same video is idempotent: rows are de-duplicated
+    on CONSOLIDATION_KEY (keep=last).
+    """
+    import json
+    import math
+    import statistics
+
+    import numpy as np
+    import pandas as pd
+
+    outputs_dir = Path(outputs_dir)
+    dest = outputs_dir / "by_intersection"
+    if not dest.exists():
+        return {}
+    source_video = Path(str(video)).name
+    consolidated = {}
+    for site_dir in sorted(q for q in dest.iterdir() if q.is_dir()):
+        run_csv = site_dir / "petevents.csv"
+        if not run_csv.exists():
+            continue
+        run_df = pd.read_csv(run_csv, keep_default_na=False)
+        run_df["source_video"] = source_video
+        cons_path = site_dir / "consolidated_petevents.csv"
+        cons_df = (
+            pd.read_csv(cons_path, keep_default_na=False)
+            if cons_path.exists()
+            else run_df.iloc[0:0]
+        )
+        combined = pd.concat([cons_df, run_df], ignore_index=True)
+        key = [c for c in CONSOLIDATION_KEY if c in combined.columns]
+        if key:
+            combined = (
+                combined.drop_duplicates(subset=key, keep="last")
+                .sort_values(key)
+                .reset_index(drop=True)
+            )
+        combined.to_csv(cons_path, index=False)
+        entry = {
+            "site": site_dir.name,
+            "events": len(combined),
+            "videos": int(combined["source_video"].nunique()),
+        }
+        if "pet" in combined.columns:
+            vals = pd.to_numeric(combined["pet"], errors="coerce").dropna().tolist()
+            if vals:
+                m1 = statistics.mean(vals)
+                m2 = sum(vals) / len(vals)
+                m3 = float(np.mean(vals))
+                if not (math.isclose(m1, m2, rel_tol=1e-9) and math.isclose(m1, m3, rel_tol=1e-9)):
+                    raise RuntimeError(
+                        f"3-way consolidated mean PET disagreement for {site_dir.name}: {[m1, m2, m3]}"
+                    )
+                entry["mean_pet"] = m1
+        (site_dir / "consolidated_summary.json").write_text(json.dumps(entry, indent=2) + "\n")
+        consolidated[site_dir.name] = entry
+        print(
+            f"      {site_dir.name}: consolidated {entry['events']} events across {entry['videos']} video(s)"
+        )
+    return consolidated
 
 
 def build_video_manifests(root="data", out="outputs"):
@@ -759,6 +830,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             check=True,
         )
         gather_results_by_intersection(REPO_ROOT / "outputs")
+        consolidate_site_results(
+            REPO_ROOT / "outputs",
+            _flag_value(forwarded_args, "--video") or default_video,
+        )
         return 0
 
     run_main_task(forwarded_args)
@@ -770,6 +845,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     write_run_manifest()
     gather_results_by_intersection(REPO_ROOT / "outputs")
+    consolidate_site_results(
+        REPO_ROOT / "outputs",
+        _flag_value(forwarded_args, "--video")
+        or str(REPO_ROOT / "data" / "sample_data" / "GITI_traffic_video.mp4"),
+    )
 
     summary_video = _flag_value(forwarded_args, "--video") or str(
         REPO_ROOT / "data" / "sample_data" / "GITI_traffic_video.mp4"
