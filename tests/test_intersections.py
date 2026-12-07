@@ -97,3 +97,80 @@ def test_gather_handles_oversized_field(tmp_path):
 
     giti = tmp_path / "by_intersection" / "GITI" / "petevents.csv"
     assert giti.exists()
+
+
+
+def _write_run_events(site_dir, rows):
+    site_dir.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).to_csv(site_dir / "petevents.csv", index=False)
+
+
+def test_consolidation_three_way(tmp_path):
+    import numpy as np
+
+    out = tmp_path / "outputs"
+    giti = out / "by_intersection" / "GITI"
+    day1 = [
+        {"pet": 2.0, "frame": 10, "track_a": 1, "track_b": 2, "conflict_type": "crossing", "video_source": "GITI"},
+        {"pet": 4.0, "frame": 20, "track_a": 3, "track_b": 4, "conflict_type": "merging", "video_source": "GITI"},
+    ]
+    day2 = [
+        {"pet": 6.0, "frame": 10, "track_a": 5, "track_b": 6, "conflict_type": "crossing", "video_source": "GITI"},
+    ]
+
+    _write_run_events(giti, day1)
+    assert main.consolidate_site_results(out, "GITI_day1.mp4")["GITI"]["events"] == 2
+
+    _write_run_events(giti, day2)
+    assert main.consolidate_site_results(out, "GITI_day2.mp4")["GITI"]["events"] == 3
+
+    # rerunning day1 must be idempotent (keep=last dedup)
+    _write_run_events(giti, day1)
+    s3 = main.consolidate_site_results(out, "GITI_day1.mp4")
+    assert s3["GITI"]["events"] == 3
+    assert s3["GITI"]["videos"] == 2
+
+    df = pd.read_csv(giti / "consolidated_petevents.csv")
+    key = [k for k in main.CONSOLIDATION_KEY if k in df.columns]
+
+    leg1 = s3["GITI"]["events"]                      # implementation under test
+    leg2 = len({tuple(r[k] for k in key) for r in df.to_dict("records")})  # brute force
+    leg3 = df.drop_duplicates(subset=key).shape[0]   # pandas answer key
+    assert leg1 == leg2 == leg3 == 3
+
+    vals = pd.to_numeric(df["pet"]).tolist()
+    m_k = statistics.mean(vals)
+    assert abs(m_k - sum(vals) / len(vals)) < 1e-12
+    assert abs(m_k - float(np.mean(vals))) < 1e-12
+    assert abs(m_k - s3["GITI"]["mean_pet"]) < 1e-12
+
+
+def test_consolidation_skips_when_absent(tmp_path):
+    assert main.consolidate_site_results(tmp_path / "nope", "GITI_x.mp4") == {}
+
+
+
+def test_gather_real_schema_uses_video_source(tmp_path):
+    """Faithful real schema: writer emits `video_source`, never `site`."""
+    out = tmp_path / "outputs"
+    out.mkdir()
+    pet = pd.DataFrame([
+        {"pet": 2.0, "frame": 10, "track_a": 1, "track_b": 2, "conflict_type": "crossing", "video_source": "GITI"},
+        {"pet": 3.0, "frame": 30, "track_a": 3, "track_b": 4, "conflict_type": "merging", "video_source": "GITI"},
+    ])
+    pet.to_csv(out / "petevents_bev.csv", index=False)
+    pd.DataFrame([{"frame": 1, "track_id": 1}, {"frame": 2, "track_id": 1}]).to_csv(
+        out / "petevents_bev_detections.csv", index=False
+    )
+
+    summary = main.gather_results_by_intersection(out)
+    assert summary["GITI"]["events"] == 2
+
+    giti = out / "by_intersection" / "GITI"
+    assert (giti / "petevents.csv").exists()
+    assert (giti / "detections.csv").exists()
+
+    cons = main.consolidate_site_results(out, "GITI_real.mp4")
+    assert cons["GITI"]["events"] == 2
+    df = pd.read_csv(giti / "consolidated_petevents.csv")
+    assert set(df["source_video"]) == {"GITI_real.mp4"}
