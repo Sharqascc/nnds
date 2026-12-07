@@ -31,8 +31,15 @@ def _write_site(root, site, rows):
 
 def _rows(site, pets):
     return [
-        {"pet": p, "frame": i, "track_a": i, "track_b": i + 1,
-         "conflict_type": "crossing", "video_source": site, "source_video": f"{site}_v.mp4"}
+        {
+            "pet": p,
+            "frame": i,
+            "track_a": i,
+            "track_b": i + 1,
+            "conflict_type": "crossing",
+            "video_source": site,
+            "source_video": f"{site}_v.mp4",
+        }
         for i, p in enumerate(pets)
     ]
 
@@ -46,9 +53,13 @@ def test_load_and_summarize_three_way(tmp_path):
 
     summary = pc.summarize(loaded)
     leg1 = summary["GITI"]["events"]
-    with open(tmp_path / "by_intersection" / "GITI" / "consolidated_petevents.csv", newline="") as f:
+    with open(
+        tmp_path / "by_intersection" / "GITI" / "consolidated_petevents.csv", newline=""
+    ) as f:
         leg2 = sum(1 for _ in csv.DictReader(f))
-    leg3 = pd.read_csv(tmp_path / "by_intersection" / "GITI" / "consolidated_petevents.csv").shape[0]
+    leg3 = pd.read_csv(tmp_path / "by_intersection" / "GITI" / "consolidated_petevents.csv").shape[
+        0
+    ]
     assert leg1 == leg2 == leg3 == 3
 
     vals = [2.0, 4.0, 6.0]

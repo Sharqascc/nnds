@@ -141,7 +141,9 @@ def main():
     args = ap.parse_args()
     loaded = load_from_csvs(args.csvs) if args.csvs else load_consolidated(args.root)
     if not loaded:
-        raise SystemExit(f"No consolidated files under {args.root}/by_intersection and no --csvs given")
+        raise SystemExit(
+            f"No consolidated files under {args.root}/by_intersection and no --csvs given"
+        )
     summary = summarize(loaded)
     plot_consolidated(loaded, summary, args.out)
     print(json.dumps(summary, indent=2))

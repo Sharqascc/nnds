@@ -627,14 +627,25 @@ def consolidate_site_results(outputs_dir, video):
         run_df = pd.read_csv(run_csv, keep_default_na=False)
         run_df["source_video"] = source_video
         cons_path = site_dir / "consolidated_petevents.csv"
-        cons_df = pd.read_csv(cons_path, keep_default_na=False) if cons_path.exists() else run_df.iloc[0:0]
+        cons_df = (
+            pd.read_csv(cons_path, keep_default_na=False)
+            if cons_path.exists()
+            else run_df.iloc[0:0]
+        )
         combined = pd.concat([cons_df, run_df], ignore_index=True)
         key = [c for c in CONSOLIDATION_KEY if c in combined.columns]
         if key:
-            combined = combined.drop_duplicates(subset=key, keep="last").sort_values(key).reset_index(drop=True)
+            combined = (
+                combined.drop_duplicates(subset=key, keep="last")
+                .sort_values(key)
+                .reset_index(drop=True)
+            )
         combined.to_csv(cons_path, index=False)
-        entry = {"site": site_dir.name, "events": len(combined),
-                 "videos": int(combined["source_video"].nunique())}
+        entry = {
+            "site": site_dir.name,
+            "events": len(combined),
+            "videos": int(combined["source_video"].nunique()),
+        }
         if "pet" in combined.columns:
             vals = pd.to_numeric(combined["pet"], errors="coerce").dropna().tolist()
             if vals:
@@ -642,11 +653,15 @@ def consolidate_site_results(outputs_dir, video):
                 m2 = sum(vals) / len(vals)
                 m3 = float(np.mean(vals))
                 if not (math.isclose(m1, m2, rel_tol=1e-9) and math.isclose(m1, m3, rel_tol=1e-9)):
-                    raise RuntimeError(f"3-way consolidated mean PET disagreement for {site_dir.name}: {[m1, m2, m3]}")
+                    raise RuntimeError(
+                        f"3-way consolidated mean PET disagreement for {site_dir.name}: {[m1, m2, m3]}"
+                    )
                 entry["mean_pet"] = m1
         (site_dir / "consolidated_summary.json").write_text(json.dumps(entry, indent=2) + "\n")
         consolidated[site_dir.name] = entry
-        print(f"      {site_dir.name}: consolidated {entry['events']} events across {entry['videos']} video(s)")
+        print(
+            f"      {site_dir.name}: consolidated {entry['events']} events across {entry['videos']} video(s)"
+        )
     return consolidated
 
 

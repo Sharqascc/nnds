@@ -99,7 +99,6 @@ def test_gather_handles_oversized_field(tmp_path):
     assert giti.exists()
 
 
-
 def _write_run_events(site_dir, rows):
     site_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_csv(site_dir / "petevents.csv", index=False)
@@ -111,11 +110,32 @@ def test_consolidation_three_way(tmp_path):
     out = tmp_path / "outputs"
     giti = out / "by_intersection" / "GITI"
     day1 = [
-        {"pet": 2.0, "frame": 10, "track_a": 1, "track_b": 2, "conflict_type": "crossing", "video_source": "GITI"},
-        {"pet": 4.0, "frame": 20, "track_a": 3, "track_b": 4, "conflict_type": "merging", "video_source": "GITI"},
+        {
+            "pet": 2.0,
+            "frame": 10,
+            "track_a": 1,
+            "track_b": 2,
+            "conflict_type": "crossing",
+            "video_source": "GITI",
+        },
+        {
+            "pet": 4.0,
+            "frame": 20,
+            "track_a": 3,
+            "track_b": 4,
+            "conflict_type": "merging",
+            "video_source": "GITI",
+        },
     ]
     day2 = [
-        {"pet": 6.0, "frame": 10, "track_a": 5, "track_b": 6, "conflict_type": "crossing", "video_source": "GITI"},
+        {
+            "pet": 6.0,
+            "frame": 10,
+            "track_a": 5,
+            "track_b": 6,
+            "conflict_type": "crossing",
+            "video_source": "GITI",
+        },
     ]
 
     _write_run_events(giti, day1)
@@ -133,9 +153,9 @@ def test_consolidation_three_way(tmp_path):
     df = pd.read_csv(giti / "consolidated_petevents.csv")
     key = [k for k in main.CONSOLIDATION_KEY if k in df.columns]
 
-    leg1 = s3["GITI"]["events"]                      # implementation under test
+    leg1 = s3["GITI"]["events"]  # implementation under test
     leg2 = len({tuple(r[k] for k in key) for r in df.to_dict("records")})  # brute force
-    leg3 = df.drop_duplicates(subset=key).shape[0]   # pandas answer key
+    leg3 = df.drop_duplicates(subset=key).shape[0]  # pandas answer key
     assert leg1 == leg2 == leg3 == 3
 
     vals = pd.to_numeric(df["pet"]).tolist()
@@ -149,15 +169,30 @@ def test_consolidation_skips_when_absent(tmp_path):
     assert main.consolidate_site_results(tmp_path / "nope", "GITI_x.mp4") == {}
 
 
-
 def test_gather_real_schema_uses_video_source(tmp_path):
     """Faithful real schema: writer emits `video_source`, never `site`."""
     out = tmp_path / "outputs"
     out.mkdir()
-    pet = pd.DataFrame([
-        {"pet": 2.0, "frame": 10, "track_a": 1, "track_b": 2, "conflict_type": "crossing", "video_source": "GITI"},
-        {"pet": 3.0, "frame": 30, "track_a": 3, "track_b": 4, "conflict_type": "merging", "video_source": "GITI"},
-    ])
+    pet = pd.DataFrame(
+        [
+            {
+                "pet": 2.0,
+                "frame": 10,
+                "track_a": 1,
+                "track_b": 2,
+                "conflict_type": "crossing",
+                "video_source": "GITI",
+            },
+            {
+                "pet": 3.0,
+                "frame": 30,
+                "track_a": 3,
+                "track_b": 4,
+                "conflict_type": "merging",
+                "video_source": "GITI",
+            },
+        ]
+    )
     pet.to_csv(out / "petevents_bev.csv", index=False)
     pd.DataFrame([{"frame": 1, "track_id": 1}, {"frame": 2, "track_id": 1}]).to_csv(
         out / "petevents_bev_detections.csv", index=False
