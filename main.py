@@ -860,7 +860,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         [
             sys.executable,
             str(REPO_ROOT / "scripts" / "summarize_run.py"),
-            str(args.output_dir),
+            str(REPO_ROOT / "outputs"),
             "--video",
             summary_video,
         ],
