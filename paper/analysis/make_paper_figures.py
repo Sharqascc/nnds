@@ -222,10 +222,11 @@ def _load_pet_df():
     if fp is None:
         return None
     df = pd.read_csv(fp)
-    if "pet_s" in df.columns:
-        pet = "pet_s"
-    else:
-        pet = next((c for c in df.columns if c.lower() in ("pet", "pet_seconds")), None)
+    pet = (
+        "pet_s"
+        if "pet_s" in df.columns
+        else next((c for c in df.columns if c.lower() in ("pet", "pet_seconds")), None)
+    )
     if pet is None:
         return None
     site = next(
