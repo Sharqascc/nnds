@@ -335,6 +335,11 @@ def run_remaining_tasks(forwarded_args: Sequence[str] | None = None) -> None:
             [],
         ),
         (
+            "Generate paper figures and results section",
+            [sys.executable, "paper/analysis/make_paper_figures.py"],
+            [REPO_ROOT / "paper" / "results" / "stat_tests.json"],
+        ),
+        (
             "Generate false-positive taxonomy",
             [sys.executable, "paper/analysis/generate_fp_taxonomy.py"],
             [],
