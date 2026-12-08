@@ -75,3 +75,4 @@ mutants/
 *.gguf
 *.msgpack
 src/nnds.egg-info/
+paper/results/figures/
