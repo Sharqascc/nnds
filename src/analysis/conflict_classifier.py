@@ -69,6 +69,54 @@ def _angle_between(v1: tuple[float, float], v2: tuple[float, float]) -> float:
     return math.degrees(math.atan2(abs(cross), dot))
 
 
+def _xy(p) -> tuple[float, float] | None:
+    """World coordinates if both present, else pixel coordinates; None if unusable."""
+    try:
+        if p.get("world_x") is not None and p.get("world_y") is not None:
+            x, y = float(p["world_x"]), float(p["world_y"])
+        else:
+            x, y = float(p["x_pixel"]), float(p["y_pixel"])
+    except Exception:
+        return None
+    return (x, y) if math.isfinite(x) and math.isfinite(y) else None
+
+
+def _same_direction_label(pts_a, pts_b, v_a, v_b) -> str:
+    """Same-direction pair: rear_end if one track follows the other, else side_swipe.
+
+    Uses the shared frame of closest approach. The offset between the tracks is split
+    into a component along the travel direction (longitudinal) and across it (lateral).
+    rear_end needs the longitudinal gap to be strictly larger; ties (including coincident
+    tracks) and no shared frames are resolved as side_swipe and rear_end respectively.
+    """
+    sa, sb = math.hypot(*v_a), math.hypot(*v_b)
+    ux, uy = v_a[0] / sa + v_b[0] / sb, v_a[1] / sa + v_b[1] / sb
+    norm = math.hypot(ux, uy)
+    if norm == 0:
+        ux, uy, norm = v_a[0], v_a[1], sa
+    ux, uy = ux / norm, uy / norm
+
+    def by_frame(points):
+        out = {}
+        for p in points if isinstance(points, (list, tuple)) else []:
+            if isinstance(p, dict) and "frame" in p:
+                xy = _xy(p)
+                if xy is not None:
+                    out[p["frame"]] = xy
+        return out
+
+    fa, fb = by_frame(pts_a), by_frame(pts_b)
+    best = None
+    for frame in sorted(set(fa) & set(fb)):
+        dx, dy = fb[frame][0] - fa[frame][0], fb[frame][1] - fa[frame][1]
+        dist = math.hypot(dx, dy)
+        if best is None or dist < best[0]:
+            best = (dist, abs(dx * ux + dy * uy), abs(dx * uy - dy * ux))
+    if best is None:
+        return "rear_end"
+    return "rear_end" if best[1] > best[2] else "side_swipe"
+
+
 def classify_conflict_geometry(
     traj_a_json: str, traj_b_json: str, conflict_frame: int, fps: float = 30.0
 ) -> str:
@@ -112,8 +160,7 @@ def classify_conflict_geometry(
         # and side_swipe if speeds similar (parallel)
         if speed_diff > 0.5 * max(speed_a, speed_b):
             return "rear_end"
-        else:
-            return "side_swipe"
+        return _same_direction_label(pts_a, pts_b, v_a, v_b)
     elif angle > 150.0:
         return "head_on"
     elif 60.0 <= angle <= 120.0:
