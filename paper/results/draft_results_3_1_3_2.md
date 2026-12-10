@@ -20,10 +20,10 @@ Table 2. Conflict-type distribution.
 
 | Conflict type | GITI | MRC | Total |
 |---------------|-----:|----:|------:|
-| rear_end      |    4 |   3 |     7 |
+| rear_end      |   32 |   7 |    39 |
 | head_on       |   32 |   1 |    33 |
 | crossing      |   30 |   1 |    31 |
-| side_swipe    |   34 |   4 |    38 |
+| side_swipe    |    6 |   0 |     6 |
 | other         |   53 |  25 |    78 |
 
 Table 3. Severity distribution by PET.
@@ -49,9 +49,9 @@ d = -0.17) is approximately 0.14, so this is a null result under
 substantial uncertainty rather than evidence of equivalence.
 
 The conflict-*type* composition, in contrast, differs significantly
-(chi2 = 24.2, df = 4, p = 0.0001). MRC is dominated by "other" (25/34
+(chi2 = 21.2, df = 4, p = 0.0003). MRC is dominated by "other" (25/34
 events), whereas GITI spans all five categories with head_on, crossing,
-and side_swipe each contributing ~20% of events. This pattern is
+and rear_end each contributing ~20% of events. This pattern is
 consistent with site geometry and traffic composition rather than method
 behavior: the same pipeline, applied to the same detector weights,
 yields the same *measure* of conflict (PET) at both sites but naturally
