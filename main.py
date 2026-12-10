@@ -427,6 +427,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Check committed paper data against the current classifier and rebuild paper outputs.",
     )
     parser.add_argument(
+        "--update-labels",
+        action="store_true",
+        help="With --reproduce-paper: rewrite stale conflict labels and summary counts.",
+    )
+    parser.add_argument(
         "cli_args",
         nargs="*",
         help="Arguments forwarded directly to the nnds CLI.",
@@ -795,10 +800,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     os.chdir(REPO_ROOT)
 
     if args.reproduce_paper:
-        return subprocess.run(
-            [sys.executable, str(REPO_ROOT / "scripts" / "reproduce_paper.py")],
-            check=False,
-        ).returncode
+        cmd = [sys.executable, str(REPO_ROOT / "scripts" / "reproduce_paper.py")]
+        if args.update_labels:
+            cmd.append("--update-labels")
+        return subprocess.run(cmd, check=False).returncode
 
     install_requirements(install_dev=args.install_dev)
     verify_installation()

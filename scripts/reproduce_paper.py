@@ -28,7 +28,7 @@ SITES = {"GITI": ("giti_raw", "giti_screened"), "MRC": ("mrc_raw", "mrc_screened
 
 def relabel(df: pd.DataFrame) -> list[str]:
     return [
-        classify_conflict_geometry(r.traj_a_json, r.traj_b_json, int(r.frame))
+        classify_conflict_geometry(r.traj_a_json, r.traj_b_json, int(float(r.frame)))
         for r in df.itertuples()
     ]
 
@@ -85,8 +85,33 @@ def run_checks(root: Path = ROOT) -> list[str]:
     return problems
 
 
+def update_labels(root: Path = ROOT) -> None:
+    # Rewrite conflict_type in the four CSVs and the summary conflict_types.
+    out = root / "outputs"
+    summary_path = out / "final_screened_summary.json"
+    summary = json.loads(summary_path.read_text())
+    for site, (raw_name, scr_name) in SITES.items():
+        for name in (raw_name, scr_name):
+            path = out / f"{name}.csv"
+            df = pd.read_csv(path, dtype=str, keep_default_na=False)
+            df["conflict_type"] = relabel(df)
+            df.to_csv(path, index=False, lineterminator="\n")
+        counts = df["conflict_type"].value_counts().to_dict()
+        old = summary[site]["conflict_types"]
+        ordered = {k: counts[k] for k in old if k in counts}
+        ordered.update({k: v for k, v in counts.items() if k not in ordered})
+        summary[site]["conflict_types"] = ordered
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n")
+    print("[updated] conflict labels and summary conflict_types")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(
+        "--update-labels",
+        action="store_true",
+        help="Rewrite stale conflict labels and summary counts before checking.",
+    )
     p.add_argument("--skip-figures", action="store_true", help="Only run the data checks.")
     return p
 
@@ -94,6 +119,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     os.chdir(ROOT)
+    if args.update_labels:
+        update_labels(ROOT)
     problems = run_checks(ROOT)
     if not args.skip_figures:
         env = {

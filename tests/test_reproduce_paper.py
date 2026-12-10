@@ -54,3 +54,24 @@ def test_main_exposes_reproduce_paper_flag():
     import main as entry
 
     assert entry.build_parser().parse_args(["--reproduce-paper"]).reproduce_paper is True
+
+
+def test_update_labels_rewrites_only_conflict_type(tmp_path, monkeypatch):
+    import json
+
+    out = tmp_path / "outputs"
+    out.mkdir()
+    base = {"traj_a_json": "[]", "traj_b_json": "[]", "frame": "1", "pet": "0.5"}
+    for name in ("giti_raw", "giti_screened", "mrc_raw", "mrc_screened"):
+        pd.DataFrame([{**base, "conflict_type": "side_swipe"}] * 2).to_csv(
+            out / f"{name}.csv", index=False
+        )
+    summary = {s: {"conflict_types": {"side_swipe": 2}} for s in ("GITI", "MRC")}
+    (out / "final_screened_summary.json").write_text(json.dumps(summary))
+    monkeypatch.setattr(rp, "classify_conflict_geometry", lambda a, b, f: "rear_end")
+    rp.update_labels(tmp_path)
+    df = pd.read_csv(out / "giti_raw.csv")
+    assert df["conflict_type"].tolist() == ["rear_end", "rear_end"]
+    assert df["pet"].tolist() == [0.5, 0.5]
+    new = json.loads((out / "final_screened_summary.json").read_text())
+    assert new["MRC"]["conflict_types"] == {"rear_end": 2}
