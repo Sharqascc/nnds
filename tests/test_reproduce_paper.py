@@ -1,0 +1,56 @@
+import subprocess
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+from scripts import reproduce_paper as rp
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _df(labels):
+    return pd.DataFrame(
+        {"traj_a_json": "[]", "traj_b_json": "[]", "frame": 1, "conflict_type": labels}
+    )
+
+
+def test_label_diff_counts_stale_labels(monkeypatch):
+    monkeypatch.setattr(rp, "classify_conflict_geometry", lambda a, b, f: "rear_end")
+    changed, counts = rp.label_diff(_df(["side_swipe", "rear_end", "other"]))
+    assert changed == 2
+    assert counts == {"rear_end": 3}
+
+
+def test_label_diff_zero_when_current(monkeypatch):
+    monkeypatch.setattr(rp, "classify_conflict_geometry", lambda a, b, f: "other")
+    assert rp.label_diff(_df(["other", "other"]))[0] == 0
+
+
+def test_stats_match_accepts_either_ddof():
+    pet = pd.Series([0.5, 1.0, 1.5, 2.0])
+    base = {
+        "mean_pet_s": pet.mean(),
+        "median_pet_s": pet.median(),
+        "min_pet_s": pet.min(),
+        "max_pet_s": pet.max(),
+    }
+    assert rp.stats_match({**base, "std_pet_s": pet.std(ddof=1)}, pet)
+    assert rp.stats_match({**base, "std_pet_s": pet.std(ddof=0)}, pet)
+    assert not rp.stats_match({**base, "std_pet_s": 99.0}, pet)
+
+
+def test_retired_results_table_fails_loudly():
+    done = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "generate_results_table.py")],
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode != 0
+    assert "retired" in done.stderr
+
+
+def test_main_exposes_reproduce_paper_flag():
+    import main as entry
+
+    assert entry.build_parser().parse_args(["--reproduce-paper"]).reproduce_paper is True
