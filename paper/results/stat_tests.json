@@ -40,6 +40,8 @@
   "conflict_type_chi2": {
     "chi2": 21.17482308611341,
     "p": 0.00029236947037601966,
+    "p_monte_carlo": 0.0006199876002479951,
+    "n_permutations": 50000,
     "dof": 4,
     "table": {
       "GITI": {

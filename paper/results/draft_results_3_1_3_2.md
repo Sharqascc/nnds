@@ -49,7 +49,7 @@ d = -0.17) is approximately 0.14, so this is a null result under
 substantial uncertainty rather than evidence of equivalence.
 
 The conflict-*type* composition, in contrast, differs significantly
-(chi2 = 21.2, df = 4, p = 0.0003). MRC is dominated by "other" (25/34
+(chi2 = 21.2, df = 4; Monte Carlo permutation p = 0.0006 with 50,000 shuffles, because several expected counts are below 5). MRC is dominated by "other" (25/34
 events), whereas GITI spans all five categories with head_on, crossing,
 and rear_end each contributing ~20% of events. This pattern is
 consistent with site geometry and traffic composition rather than method
