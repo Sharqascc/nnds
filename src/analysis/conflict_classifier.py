@@ -155,9 +155,8 @@ def classify_conflict_geometry(
 
     # Same direction if dot > 0 and angle small
     if angle < 30.0:
-        # Could be rear-end or side-swipe depending on lateral offset
-        # For simplicity, we'll classify as rear_end if speed difference is significant
-        # and side_swipe if speeds similar (parallel)
+        # Same direction: a large speed difference means rear_end; otherwise decide
+        # by relative position at closest approach (see _same_direction_label).
         if speed_diff > 0.5 * max(speed_a, speed_b):
             return "rear_end"
         return _same_direction_label(pts_a, pts_b, v_a, v_b)

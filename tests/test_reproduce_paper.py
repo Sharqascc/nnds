@@ -69,9 +69,24 @@ def test_update_labels_rewrites_only_conflict_type(tmp_path, monkeypatch):
     summary = {s: {"conflict_types": {"side_swipe": 2}} for s in ("GITI", "MRC")}
     (out / "final_screened_summary.json").write_text(json.dumps(summary))
     monkeypatch.setattr(rp, "classify_conflict_geometry", lambda a, b, f: "rear_end")
-    rp.update_labels(tmp_path)
+    rp.update_labels(
+        tmp_path,
+        full=("giti_raw", "giti_screened", "mrc_raw", "mrc_screened"),
+        derived=(),
+    )
     df = pd.read_csv(out / "giti_raw.csv")
     assert df["conflict_type"].tolist() == ["rear_end", "rear_end"]
     assert df["pet"].tolist() == [0.5, 0.5]
     new = json.loads((out / "final_screened_summary.json").read_text())
     assert new["MRC"]["conflict_types"] == {"rear_end": 2}
+
+
+def test_derived_expected_requires_matching_event():
+    import pytest
+
+    df = pd.DataFrame({"site": ["GITI"], "event_id": ["1"], "frame": ["5"]})
+    assert rp.derived_expected(df, {("GITI", "1"): ("5", "rear_end")}) == ["rear_end"]
+    with pytest.raises(ValueError):
+        rp.derived_expected(df, {("GITI", "1"): ("6", "rear_end")})
+    with pytest.raises(ValueError):
+        rp.derived_expected(df, {})
