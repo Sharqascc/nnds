@@ -9,10 +9,10 @@
     "max_pet_s": 2.999247142079477,
     "conflict_types": {
       "other": 53,
-      "side_swipe": 34,
+      "side_swipe": 6,
       "head_on": 32,
       "crossing": 30,
-      "rear_end": 4
+      "rear_end": 32
     }
   },
   "MRC": {
@@ -25,8 +25,7 @@
     "max_pet_s": 2.99924749614792,
     "conflict_types": {
       "other": 25,
-      "side_swipe": 4,
-      "rear_end": 3,
+      "rear_end": 7,
       "head_on": 1,
       "crossing": 1
     }
