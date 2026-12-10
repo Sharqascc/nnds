@@ -23,6 +23,7 @@ RES.mkdir(parents=True, exist_ok=True)
 
 SEED = 42
 N_BOOT = 10_000
+N_PERM = 50_000
 SEVERITY_BINS = [-1, 1.0, 1.5, 3.0, float("inf")]
 SEVERITY_LABELS = ["critical", "serious", "moderate", "safe"]
 
@@ -92,16 +93,45 @@ def severity_test(a: np.ndarray, b: np.ndarray) -> dict:
     }
 
 
+def _chi2_from_counts(obs: np.ndarray) -> float:
+    exp = np.outer(obs.sum(axis=1), obs.sum(axis=0)) / obs.sum()
+    return float(((obs - exp) ** 2 / exp).sum())
+
+
+def monte_carlo_chi2_p(
+    type_codes: np.ndarray, site_codes: np.ndarray, n_perm: int = N_PERM, seed: int = SEED
+) -> tuple[float, float]:
+    # Permutation p-value for the type-by-site chi-square statistic.
+    n_types, n_sites = int(type_codes.max()) + 1, int(site_codes.max()) + 1
+
+    def table(sites: np.ndarray) -> np.ndarray:
+        flat = np.bincount(type_codes * n_sites + sites, minlength=n_types * n_sites)
+        return flat.reshape(n_types, n_sites)
+
+    observed = _chi2_from_counts(table(site_codes))
+    rng = np.random.default_rng(seed)
+    hits = sum(
+        _chi2_from_counts(table(rng.permutation(site_codes))) >= observed - 1e-12
+        for _ in range(n_perm)
+    )
+    return observed, (hits + 1) / (n_perm + 1)
+
+
 def conflict_type_test(giti: pd.DataFrame, mrc: pd.DataFrame) -> dict:
     ct = pd.crosstab(
         pd.concat([giti.conflict_type, mrc.conflict_type], ignore_index=True),
         pd.Series(["GITI"] * len(giti) + ["MRC"] * len(mrc), name="site"),
     )
     chi2, p, dof, _ = stats.chi2_contingency(ct.values)
+    types = pd.concat([giti.conflict_type, mrc.conflict_type], ignore_index=True)
+    site_codes = np.array([0] * len(giti) + [1] * len(mrc))
+    _, p_mc = monte_carlo_chi2_p(pd.factorize(types)[0], site_codes)
     return {
         "conflict_type_chi2": {
             "chi2": float(chi2),
             "p": float(p),
+            "p_monte_carlo": float(p_mc),
+            "n_permutations": N_PERM,
             "dof": int(dof),
             "table": ct.to_dict(),
         }

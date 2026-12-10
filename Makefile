@@ -65,7 +65,6 @@ reproduce-final:
 	else \
 		echo "Video or model files missing. Skipping full pipeline/validation. Generating results table from committed data."; \
 	fi
-	PYTHONPATH=. python scripts/generate_results_table.py
 
 
 .PHONY: test-fast test-metamorphic test-differential test-determinism test-all
