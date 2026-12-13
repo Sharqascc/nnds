@@ -53,7 +53,7 @@ def _importable(name: str) -> bool:
 
 
 def install_requirements(*, install_dev: bool = True) -> None:
-    extras = ".[dev]"
+    extras = ".[dev]" if install_dev else "."
 
     print(f"[1/5] Installing requirements: pip install -e {extras}")
 
@@ -68,6 +68,30 @@ def install_requirements(*, install_dev: bool = True) -> None:
         cwd=REPO_ROOT,
         check=True,
     )
+
+
+# Import names (not pip names) that must be importable before any workflow runs.
+_IMPORT_CHECKS = ("torch", "ultralytics", "scipy", "pandas", "matplotlib")
+_DEV_IMPORT_CHECKS = ("pytest", "hypothesis", "syrupy", "groq", "reportlab")
+
+
+def missing_modules(*, install_dev: bool = True) -> list[str]:
+    """Names from the check lists that cannot be imported right now."""
+    names = _IMPORT_CHECKS + (_DEV_IMPORT_CHECKS if install_dev else ())
+    return [name for name in names if not _importable(name)]
+
+
+def ensure_environment(*, install_dev: bool = True) -> None:
+    """Install requirements only if something is missing; fail loudly if it stays missing."""
+    missing = missing_modules(install_dev=install_dev)
+    if not missing:
+        return
+    print(f"[0/5] Missing modules {missing}; installing requirements")
+    install_requirements(install_dev=install_dev)
+    importlib.invalidate_caches()
+    still_missing = missing_modules(install_dev=install_dev)
+    if still_missing:
+        raise RuntimeError(f"Modules still missing after install: {still_missing}")
 
 
 def verify_installation() -> None:
@@ -800,6 +824,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     os.chdir(REPO_ROOT)
 
     if args.reproduce_paper:
+        ensure_environment(install_dev=args.install_dev)
         cmd = [sys.executable, str(REPO_ROOT / "scripts" / "reproduce_paper.py")]
         if args.update_labels:
             cmd.append("--update-labels")
