@@ -1,5 +1,7 @@
 """Tests for the environment bootstrap in main.py."""
 
+import sys
+
 import pytest
 
 import main
@@ -73,6 +75,7 @@ class _Done:
 def test_reproduce_paper_bootstraps_before_running(monkeypatch, flags, expected):
     order = []
     monkeypatch.chdir(main.REPO_ROOT)
+    monkeypatch.setattr(sys, "path", list(sys.path))
     monkeypatch.setenv("PYTHONPATH", "")
     monkeypatch.setattr(
         main, "ensure_environment", lambda **kw: order.append(("env", kw["install_dev"]))
