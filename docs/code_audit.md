@@ -57,11 +57,13 @@ ground-truth agreement, or publication readiness.
 - Trajectories are supplied in PET first-actor/second-actor order.
 - Empty input, JSON parsing failure, or zero estimated velocity gives other.
 - Angle < 30 degrees: rear_end if speed difference exceeds 50% of the
-  larger speed; otherwise side_swipe.
+  larger speed; otherwise rear_end if the longitudinal gap at closest approach
+  exceeds the lateral gap, else side_swipe.
 - Angle > 150 degrees: head_on.
 - Angle from 60 through 120 degrees: crossing.
 - Final fallback lines were not inspected.
-- Shown rules do not check lateral separation, leader position, or closing.
+- The same-direction rule compares gaps but does not determine which actor
+  leads or whether the gap is closing.
 - Labels are descriptive classifier outputs, not validated conflict types.
 - The validation plan omits the possible head_on label.
 

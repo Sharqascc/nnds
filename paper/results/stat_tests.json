@@ -38,23 +38,25 @@
     }
   },
   "conflict_type_chi2": {
-    "chi2": 24.202220639826756,
-    "p": 7.275497014858334e-05,
+    "chi2": 21.17482308611341,
+    "p": 0.00029236947037601966,
+    "p_monte_carlo": 0.0006199876002479951,
+    "n_permutations": 50000,
     "dof": 4,
     "table": {
       "GITI": {
         "crossing": 30,
         "head_on": 32,
         "other": 53,
-        "rear_end": 4,
-        "side_swipe": 34
+        "rear_end": 32,
+        "side_swipe": 6
       },
       "MRC": {
         "crossing": 1,
         "head_on": 1,
         "other": 25,
-        "rear_end": 3,
-        "side_swipe": 4
+        "rear_end": 7,
+        "side_swipe": 0
       }
     }
   },

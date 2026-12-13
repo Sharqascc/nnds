@@ -142,7 +142,7 @@ def results_section(fin, st):
 Median PET was {gi["median_pet_s"]:.3f} s at GITI versus {mrc["median_pet_s"]:.3f} s at MRC \
 (Mann-Whitney p = {mwu["p"]:.2f}; KS p = {ks["p"]:.2f}). Severity distributions did not differ \
 (chi2 = {sev["chi2"]:.2f}, p = {sev["p"]:.2f}). Only conflict-type composition differed reliably \
-(chi2 = {ct["chi2"]:.2f}, p < 0.001). We report a compositional difference, not a performance advantage.
+(chi2 = {ct["chi2"]:.2f}, Monte Carlo p = {ct["p_monte_carlo"]:.4f}). We report a compositional difference, not a performance advantage.
 
 ## Limitations
 

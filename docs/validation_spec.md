@@ -141,7 +141,9 @@ rear_end, side_swipe, head_on, crossing, other.
 Inspected rules:
 - Zero estimated velocity or insufficient history gives other.
 - Angle <30 degrees: rear_end for speed difference >50% of larger speed;
-  otherwise side_swipe.
+  otherwise rear_end if the longitudinal gap at closest approach exceeds the
+  lateral gap, else side_swipe (ties give side_swipe; no shared frames give
+  rear_end).
 - Angle >150 degrees: head_on.
 - Angle 60–120 degrees inclusive: crossing.
 - The final fallback still requires source verification.

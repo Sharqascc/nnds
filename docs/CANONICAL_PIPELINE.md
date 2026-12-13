@@ -15,7 +15,6 @@ make reproduce-final
 This runs:
 - `python src/analysis/grid_trajectory/uvh_coco_fused_grid_pet.py --detector uvh-coco-fused`
 - `python scripts/validate_outputs.py`
-- `python scripts/generate_results_table.py`
 
 ## Coordinate System
 
