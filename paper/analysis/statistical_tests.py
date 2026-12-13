@@ -118,6 +118,11 @@ def monte_carlo_chi2_p(
 
 
 def conflict_type_test(giti: pd.DataFrame, mrc: pd.DataFrame) -> dict:
+    n_missing = int(giti.conflict_type.isna().sum() + mrc.conflict_type.isna().sum())
+    if n_missing:
+        raise ValueError(
+            f"conflict_type has {n_missing} missing value(s); fix or drop them before testing"
+        )
     ct = pd.crosstab(
         pd.concat([giti.conflict_type, mrc.conflict_type], ignore_index=True),
         pd.Series(["GITI"] * len(giti) + ["MRC"] * len(mrc), name="site"),
